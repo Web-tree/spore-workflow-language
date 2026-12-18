@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Web-tree/spore-workflow-language/blob/main/schemas/definition.schema.json",
   "title": "SWL draft normalized workflow definition",
-  "description": "Structural validation only. Cross-reference, graph and capability checks are normative in spec/definition.md; the parallel profile's shape rules in spec/parallel.md.",
+  "description": "Structural validation only. Cross-reference, graph and capability checks are normative in spec/definition.md; the parallel profile's shape rules in spec/parallel.md; the subworkflows rules in spec/subworkflows.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -64,6 +64,32 @@
       "additionalProperties": {
         "$ref": "#/$defs/node"
       }
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/outcome"
+      },
+      "description": "subworkflows: how a run can end. Default [\"ok\"]."
+    },
+    "outputSchemas": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      },
+      "description": "subworkflows: the output schema of each declared outcome."
+    },
+    "workflows": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#"
+      },
+      "description": "subworkflows: every child definition of the closure, by name. Root only (W6)."
     }
   },
   "$defs": {
@@ -90,8 +116,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "effect",
-        "outcomes"
+        "effect"
       ],
       "properties": {
         "effect": {
@@ -136,7 +161,21 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "workflow": {
+          "$ref": "#/$defs/id",
+          "description": "subworkflows: the definition in the root's workflows that implements this action. Its outcomes, schemas and retry come from that definition (W2)."
         }
+      },
+      "if": {
+        "required": [
+          "workflow"
+        ]
+      },
+      "else": {
+        "required": [
+          "outcomes"
+        ]
       }
     },
     "node": {
@@ -306,6 +345,10 @@
                 "wait"
               ],
               "description": "Gather only (parallel profile)."
+            },
+            "outcome": {
+              "$ref": "#/$defs/outcome",
+              "description": "subworkflows: the ending outcome. Default ok."
             }
           }
         },

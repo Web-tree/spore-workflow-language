@@ -1,6 +1,7 @@
 import type { ActionContract, Arrivals, Command, Decision, Definition, Event, From, Json, Position, RunState, SplitInstance } from "./types";
 import { validateDefinition } from "./validate";
 import { analyze, type Split } from "./parallel";
+import { contractOf } from "./subworkflows";
 
 /** The evaluation context of a mapping (definition §5; `arrivals` only at a gather, parallel §2). */
 export interface Scope { input: Json; nodes: RunState["nodes"]; from: From | null; runId: string; arrivals?: Arrivals }
@@ -38,7 +39,8 @@ interface Ctx { d: Definition; s: RunState; splits: Split[]; commands: Command[]
 
 const action = (c: Ctx, nodeId: string): ActionContract | undefined => {
   const n = c.d.nodes[nodeId];
-  return n.kind === "activity" ? c.d.actions?.[n.action] : undefined;
+  const a = n.kind === "activity" ? c.d.actions?.[n.action] : undefined;
+  return a && contractOf(c.d, a); // a workflow action's contract comes from its child (subworkflows §3)
 };
 const isUnsafe = (c: Ctx, p: Position): boolean => action(c, p.node)?.effect === "unsafe";
 const splitOf = (c: Ctx, inst: SplitInstance): Split => c.splits.find(x => x.node === inst.node && x.outcome === inst.outcome) as Split;
@@ -105,6 +107,7 @@ function enter(c: Ctx, p: Position, nodeId: string, from: From | null, arrivals?
     invoke(c, p, 1, input, params);
   } else if (node.kind === "complete") {
     try { s.result = evaluate(node.output, scope); } catch (e) { return { code: "mapping.invalid", message: String(e) }; }
+    s.outcome = node.outcome ?? "ok"; // the ending outcome (subworkflows §2)
     s.status = "completed"; s.positions = []; s.splits = {};
   } else if (node.kind === "fail") return node.error;
   else if (node.kind === "drop") return { code: "workflow.unroutable", message: nodeId };
@@ -268,7 +271,7 @@ export function transition(definition: Definition, previous: RunState | null, ev
     }
     if (event.status === "success") {
       const outcome = event.outcome ?? "ok";
-      if (!a.outcomes.includes(outcome)) operationalFailure(c, p, "undeclared outcome: " + outcome);
+      if (!(a.outcomes ?? []).includes(outcome)) operationalFailure(c, p, "undeclared outcome: " + outcome);
       else { p.invocation = null; route(c, p, outcome, event.output ?? null); }
     } else if (event.status === "unknown") {
       if (a.effect !== "unsafe" && inv.attempt < (a.retry?.maxAttempts ?? 1)) retry(c, p);

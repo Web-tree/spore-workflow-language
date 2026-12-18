@@ -8,7 +8,7 @@ The state specification has **three separate contracts**. An implementation may 
 
 After an acknowledged durable event, an implementation MUST preserve its accepted order, deduplication identity, authorized work intents and subsequent logical state across the claimed failure model. A host must not dispatch an effect whose intent cannot be recovered after a crash.
 
-A workflow execution MUST pin its definition, required semantic profiles and bound action interfaces (or a reproducible immutable resolution of them). A new deployment must not silently reinterpret an already-running workflow.
+A workflow execution MUST pin its definition, required semantic profiles and bound action interfaces (or a reproducible immutable resolution of them). With [`subworkflows`](subworkflows.md), the definition carries its child definitions, so they are pinned with it. A new deployment must not silently reinterpret an already-running workflow.
 
 External exactly-once execution is not guaranteed; use stable logical invocation IDs, idempotency or reconciliation. An unprovable effect result is represented as unknown and resolved explicitly where required.
 
@@ -33,7 +33,7 @@ The contract permits SQL, log-based storage or another safe implementation. It d
 
 An inspector may read: run ID, definition identity, execution status, active position(s), latest node outcomes, pending signals, outstanding operation summaries, blockers and recent accepted events. Inspection does not imply a new runtime can resume execution.
 
-The execution statuses are `running`, `waiting`, `needs-intervention`, `stopping` (execution §5: the run has decided to end but an `unsafe` invocation is still out) and the terminal `completed`, `failed` and `cancelled`. A `stopping` view SHOULD show the pending end.
+The execution statuses are `running`, `waiting`, `needs-intervention`, `stopping` (execution §5: the run has decided to end but an `unsafe` invocation is still out) and the terminal `completed`, `failed` and `cancelled`. A `stopping` view SHOULD show the pending end. With [`subworkflows`](subworkflows.md), a completed view SHOULD show the ending outcome, and a caller's view SHOULD list its open child runs (subworkflows §8).
 
 A state view SHOULD be safe to share without embedding credentials, capability grants, secret environment variables, native handles or plaintext sensitive action inputs.
 

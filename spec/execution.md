@@ -1,6 +1,6 @@
 # Execution Semantics
 
-**Status:** Draft normative behavioral contract. **Part:** execution. **Requires:** definition, invocation for action-bearing hosts. This document defines the small sequential core. The [`parallel`](parallel.md) profile extends it with several positions.
+**Status:** Draft normative behavioral contract. **Part:** execution. **Requires:** definition, invocation for action-bearing hosts. This document defines the small sequential core. The [`parallel`](parallel.md) profile extends it with several positions, and the [`subworkflows`](subworkflows.md) profile lets an action be a workflow.
 
 ## 1. Operational model
 
@@ -17,7 +17,7 @@ The authority that commits a transition is responsible for ensuring that a comma
 
 - `activity`: compute its input mapping and schedule one invocation of the bound action. Status becomes `running` until a result or intervention.
 - `await-signal`: enter `waiting`. A signal with the expected name and an allowed outcome selects a route.
-- `complete`: evaluate its output and end `completed`.
+- `complete`: evaluate its output and end `completed`. The run's ending outcome is the node's `outcome`, `ok` by default; it is declared only with [`subworkflows`](subworkflows.md).
 - `fail`: end `failed` with the declared error.
 
 A run begins at `start`. Upon taking a route, the source node's latest `{visit,outcome,output}` is recorded. The target counts a new visit and may schedule more work immediately. An implementation MUST bound internal transitions even where no external activity yields.
@@ -68,4 +68,4 @@ Accepted events for a given run MUST have a well-defined order. Duplicate or sta
 - Re-entering a node after a business loop creates a new invocation; retrying its same invocation does not.
 - `cancel` while an `unsafe` invocation runs: the cancel command is sent, the run is `stopping`, and it ends `cancelled` once the result is known and recorded.
 
-See [Conformance](conformance.md) for what can currently be tested. Parallel branches are specified in the [`parallel`](parallel.md) profile. Subworkflow calls, timers and compensation require separately specified semantics and tests.
+See [Conformance](conformance.md) for what can currently be tested. Parallel branches are specified in the [`parallel`](parallel.md) profile, and workflows used as actions in the [`subworkflows`](subworkflows.md) profile. Timers and compensation require separately specified semantics and tests.

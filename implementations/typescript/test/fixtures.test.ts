@@ -36,7 +36,7 @@ describe("dot fixtures", () => {
   for (const f of load("dot")) {
     run(f)(`${f.name}: ${f.title}`, () => {
       const want = f.expect as { definition?: Definition; rejected?: boolean };
-      const compile = () => compileDot(f.source as string, f.settings as Parameters<typeof compileDot>[1]);
+      const compile = () => compileDot(f.source as string, f.settings as Parameters<typeof compileDot>[1], f.workflows as Parameters<typeof compileDot>[2]);
       if (want.rejected) expect(compile).toThrow();
       else expect(compile()).toEqual(want.definition as Definition);
     });
@@ -87,6 +87,7 @@ function runTrace(f: Fixture): void {
       if ("diagnostics" in x) for (const g of x.diagnostics as string[]) expect(d.diagnostics).toContain(g);
       if ("nodes" in x) for (const [id, record] of Object.entries(x.nodes as Record<string, unknown>)) expect(d.state.nodes[id]).toEqual(record as RunState["nodes"][string]);
       if ("result" in x) expect(d.state.result ?? null).toEqual(x.result as Json);
+      if ("outcome" in x) expect(d.state.outcome).toBe(x.outcome as string);
       if ("error" in x) {
         const e = x.error as { code: string; message?: string };
         expect(d.state.error?.code).toBe(e.code);

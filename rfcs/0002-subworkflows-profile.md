@@ -1,6 +1,6 @@
 # RFC 0002: the `subworkflows` profile
 
-**Status:** Proposed. Not accepted; nothing has been implemented or run. **Issue:** [#16](https://github.com/Web-tree/spore-workflow-language/issues/16). **Against:** draft commit `d8c40a3`.
+**Status:** Proposed. The normative text is drafted in [spec/subworkflows.md](../spec/subworkflows.md) with the `subworkflows-*` fixtures (GOVERNANCE.md step 4); where this RFC and the spec differ, the spec wins. No release follows until an independent implementation has run it (step 5). **Issue:** [#16](https://github.com/Web-tree/spore-workflow-language/issues/16). **Against:** draft commit `d8c40a3`.
 
 This RFC follows step 2 of [GOVERNANCE.md](../GOVERNANCE.md): scope, normative behavior, compatibility, security, and positive and negative tests. Every name it introduces is a working name: `outcomes` and `outputSchemas` on a definition, `outcome` on a `complete` node, `workflow` on an action, and `workflows` on a definition.
 

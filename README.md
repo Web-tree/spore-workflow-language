@@ -25,6 +25,7 @@ Runspore's guides describe its supported commands, workflow format and runtime b
 | [SWL-DOT](spec/notation.md) | DOT-based human authoring representation | Graph editors, parsers |
 | [Execution Semantics](spec/execution.md) | Routing, state transitions, loops, errors, retries | Runtimes, simulators |
 | [The `parallel` profile](spec/parallel.md) | Splits, gathers, optional arrivals, failure across branches | Runtimes, validators |
+| [The `subworkflows` profile](spec/subworkflows.md) | Workflows used as actions, named endings, child runs | Runtimes, validators |
 | [Invocation and Control](spec/invocation.md) | Sync/deferred work, events, signals, cancellation | Hosts, workers |
 | [Durability and State](spec/state.md) | Persistence guarantees, store provider, inspection/export | Durable hosts, inspectors |
 | [Distribution](spec/distribution.md) | Packages, referenced assets and identity | Build tools, registries |

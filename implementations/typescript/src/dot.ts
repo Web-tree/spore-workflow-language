@@ -2,7 +2,9 @@ import type { Definition, Node, RouteTarget } from "./types";
 import { validateDefinition } from "./validate";
 import { analyze } from "./parallel";
 
-type Settings = Pick<Definition, "actions" | "requires" | "limits" | "inputSchema"> & { nodes?: Record<string, Record<string, unknown>> };
+type Settings = Pick<Definition, "actions" | "requires" | "limits" | "inputSchema" | "outcomes" | "outputSchemas"> & { nodes?: Record<string, Record<string, unknown>> };
+/** Source workflows a caller's workflow actions may name, by name (subworkflows §5). */
+export type Sources = Record<string, { source: string; settings?: Settings }>;
 
 type Token = { value: string; kind: "word" | "symbol" };
 function tokenize(source: string): Token[] {
@@ -32,13 +34,36 @@ function tokenize(source: string): Token[] {
 }
 
 const PRESENTATION = ["label", "shape", "color", "fillcolor", "fontcolor"];
-const NODE_ATTRS = ["kind", "need", "losers"];
+const NODE_ATTRS = ["kind", "need", "losers", "outcome"];
 const EDGE_ATTRS = ["on", "optional"];
 const KEYWORDS = new Set(["subgraph", "graph", "node", "edge", "strict"]);
-const TOPOLOGY = ["kind", "routes", "need", "optional", "losers"];
+const TOPOLOGY = ["kind", "routes", "need", "optional", "losers", "outcome"];
 
-/** A deliberately narrow, independent SWL-DOT frontend (spec/notation.md). */
-export function compileDot(source: string, settings: Settings = {}): Definition {
+/**
+ * A deliberately narrow, independent SWL-DOT frontend (spec/notation.md). With the subworkflows
+ * profile, every workflow a workflow action names is compiled from `sources` and carried in the
+ * result's `workflows` (subworkflows §5).
+ */
+export function compileDot(source: string, settings: Settings = {}, sources: Sources = {}): Definition {
+  const definition = compileOne(source, settings);
+  const workflows: Record<string, Definition> = {};
+  const pending = names(definition);
+  while (pending.length) {
+    const name = pending.shift() as string;
+    if (name === definition.name || name in workflows) continue; // a cycle is reported by validation (W4)
+    const src = Object.hasOwn(sources, name) ? sources[name] : undefined;
+    if (!src) throw new Error("no source workflow named " + name);
+    workflows[name] = compileOne(src.source, src.settings ?? {});
+    pending.push(...names(workflows[name]));
+  }
+  if (Object.keys(workflows).length) definition.workflows = workflows;
+  const errors=validateDefinition(definition);
+  if (errors.length) throw new Error(errors.map(e=>e.code+": "+e.message).join("; "));
+  return definition;
+}
+const names = (d: Definition): string[] => Object.values(d.actions ?? {}).filter(a => typeof a?.workflow === "string").map(a => a.workflow as string);
+
+function compileOne(source: string, settings: Settings): Definition {
   const tokens = tokenize(source);
   let i = 0;
   const peek = () => tokens[i]?.value;
@@ -125,7 +150,7 @@ export function compileDot(source: string, settings: Settings = {}): Definition 
       if (a.kind && kinds[id] !== "activity" && kinds[id] !== a.kind) throw new Error("conflicting kind for: " + id);
       if (a.kind) kinds[id]=a.kind;
       nodeAttrs[id] ??= {};
-      for (const k of ["need", "losers"]) if (a[k] !== undefined) {
+      for (const k of ["need", "losers", "outcome"]) if (a[k] !== undefined) {
         if (nodeAttrs[id][k] !== undefined && nodeAttrs[id][k] !== a[k]) throw new Error("conflicting " + k + " for: " + id);
         nodeAttrs[id][k] = a[k];
       }
@@ -142,13 +167,12 @@ export function compileDot(source: string, settings: Settings = {}): Definition 
     const need = nodeAttrs[id]?.need;
     if (need !== undefined) extra.need = /^[0-9]+$/.test(need) ? Number(need) : need;
     if (nodeAttrs[id]?.losers !== undefined) extra.losers = nodeAttrs[id].losers;
+    if (nodeAttrs[id]?.outcome !== undefined) extra.outcome = nodeAttrs[id].outcome;
     nodes[id]={kind, ...config, ...(kind==="activity"||kind==="await-signal"?{routes:routes[id]??{}}:{}), ...extra} as Node;
   }
   for (const id of Object.keys(settings.nodes??{})) if (!(id in kinds)) throw new Error("settings mention unknown node: " + id);
-  const definition: Definition = {language:"swl",name,start,nodes,...(settings.actions?{actions:settings.actions}:{}),...(settings.limits?{limits:settings.limits}:{}),...(settings.requires?{requires:settings.requires}:{}),...(settings.inputSchema?{inputSchema:settings.inputSchema}:{})};
+  const definition: Definition = {language:"swl",name,start,nodes,...(settings.actions?{actions:settings.actions}:{}),...(settings.limits?{limits:settings.limits}:{}),...(settings.requires?{requires:settings.requires}:{}),...(settings.inputSchema?{inputSchema:settings.inputSchema}:{}),...(settings.outcomes?{outcomes:settings.outcomes}:{}),...(settings.outputSchemas?{outputSchemas:settings.outputSchemas}:{})};
   if (optionalEdges.length) markOptional(definition, optionalEdges);
-  const errors=validateDefinition(definition);
-  if (errors.length) throw new Error(errors.map(e=>e.code+": "+e.message).join("; "));
   return definition;
 }
 

@@ -33,6 +33,7 @@ A valid fixture passes when the validator reports no error. An invalid fixture p
 | --- | --- | --- |
 | `source` | yes | SWL-DOT text (notation) |
 | `settings` | no | The `settings.json` object that accompanies it |
+| `workflows` | no | Source workflows that workflow actions may name (subworkflows §4): an object from name to `{ "source", "settings" }`. The frontend resolves names only against it |
 | `expect` | yes | `{ "definition": <normalized definition> }` or `{ "rejected": true }` |
 
 A fixture with a definition passes when the frontend's normalized output equals it, comparing JSON values with member order ignored. A rejected fixture passes when the frontend reports an error. Notation errors have no codes yet, so a rejection is compared only as a fact.
@@ -68,6 +69,7 @@ An **invocation reference** is `{ "node": <id>, "visit": <n> }`: the logical inv
 | `diagnostics` | Every listed diagnostic is reported. More may be |
 | `nodes` | For each listed node ID, its latest record is equal: `{ visit, outcome, output }`, plus `arrivals` on a gather, or `{ visit, arrivals }` for a gather that has been entered and not yet routed (parallel §2) |
 | `result` | Equal, `null` when the run has none |
+| `outcome` | Equal: the ending outcome of a completed run (subworkflows §2) |
 | `error` | `code` equal; `message` equal when the fixture gives one |
 
 **Portable commands:**
@@ -116,6 +118,8 @@ Validation error codes and diagnostics have the form `<area>.<problem>`: lowerca
 | `graph.no-terminal` | A node with no path to a terminal | definition §3 |
 
 **Validation errors in `parallel`:** `parallel.p1` to `parallel.p15`, one per rule of the table in parallel §3. A definition that requires `parallel` on a validator without it reports the core `requires.unsupported`.
+
+**Validation errors in `subworkflows`:** `subworkflows.s1` to `subworkflows.s6` and `subworkflows.w1` to `subworkflows.w6`, one per rule of the table in subworkflows §5, the same way. A child's errors are reported by the validator of its root. **Failure code:** `subworkflows.child-cancelled` (subworkflows §6).
 
 **Diagnostics used by the fixtures:** `event.duplicate-start`, `event.ignored-terminal`, `signal.unmatched`, `result.stale`, `invocation.unknown`, `loop.exhausted`, `run.cancel-requested`, and `run.cancel-ignored` for a cancel during `stopping` (execution §5).
 

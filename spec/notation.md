@@ -10,6 +10,8 @@ A source workflow directory may contain `workflow.dot` (topology) and `settings.
 
 The graph's name and graph-specific fields `start`, `kind` and `on` are authoritative in the DOT notation; `settings.json` MUST NOT silently override them. The optional settings file cannot define executable script or native-function bindings as if they were portable action interfaces; host bindings remain separate. Additional referenced schema files are explicitly declared rather than discovered by globbing.
 
+With the [`subworkflows`](subworkflows.md) profile, a workflow action in `settings.json` names another source workflow (`"workflow": "review"`). How a compiler finds the source workflow of a name, for example a sibling directory, is part of the compiler's documented interface. The compiler puts the normalized child into the caller's `workflows` (subworkflows §4), and a name it can't resolve is an error.
+
 ## 2. Grammar profile
 
 Accepted constructs are: one named `digraph`, graph assignments `start = "step";`, node declarations `step [kind="activity"];`, directed edges `a -> b [on="ok"];`, edge chains `a -> b -> c;`, quoted and simple bare IDs, and DOT line/block comments.
@@ -44,10 +46,11 @@ The `label` values above have no execution meaning. A tool must not infer an act
 | graph | `start` | Required node ID |
 | node | `kind` | `activity` (default), `await-signal`, `complete`, `fail`; with `parallel`, also `drop` |
 | node | `need`, `losers` | With `parallel`: the gather members of parallel §2. A numeric `need` normalizes to an integer |
+| node | `outcome` | With `subworkflows`, on a `complete` node: the ending outcome (subworkflows §7) |
 | edge | `on` | Named outcome; `ok` if omitted |
 | edge | `optional` | With `parallel`: `true` on an arrow from a branch into its gather marks that branch's arrival optional. It normalizes to the gather's `optional` list. Every arrow from one branch into the gather must agree |
 
-Graphviz-only rendering attributes may be accepted from an explicit allowlist and discarded during semantic normalization. Unknown **semantic** attributes, conflicting repeated declarations, unknown target nodes, duplicate outgoing outcomes and unsupported required extensions MUST be errors. Namespaced presentation extensions may be retained without becoming control-flow rules. Like `kind` and `on`, the attributes `need`, `losers` and `optional` are authoritative in DOT, and `settings.json` MUST NOT supply them.
+Graphviz-only rendering attributes may be accepted from an explicit allowlist and discarded during semantic normalization. Unknown **semantic** attributes, conflicting repeated declarations, unknown target nodes, duplicate outgoing outcomes and unsupported required extensions MUST be errors. Namespaced presentation extensions may be retained without becoming control-flow rules. Like `kind` and `on`, the attributes `need`, `losers`, `optional` and `outcome` are authoritative in DOT, and `settings.json` MUST NOT supply them.
 
 The initial notation profile intentionally does **not** require a legacy Runspore `dialect` marker. Existing Runspore workflows need an explicit compatibility/migration adapter; claiming that an unmodified Runspore parser accepts SWL-DOT is incorrect.
 
