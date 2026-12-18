@@ -1,6 +1,6 @@
 # The `subworkflows` profile
 
-**Status:** Draft normative profile. **Part:** execution profile `subworkflows`. **Requires:** definition and execution; invocation for hosts that run children; source-notation for the SWL-DOT part. **Origin:** [RFC 0002](../rfcs/0002-subworkflows-profile.md). **Fixtures:** `fixtures/*/subworkflows-*.json`.
+**Status:** Draft normative profile. **Part:** execution profile `subworkflows`. **Requires:** definition and execution; invocation for hosts that run children; source-notation for the SWL-DOT part. **Origin:** [RFC 0002](../rfcs/0002-subworkflows-profile.md), accepted 2026-12-18. **Fixtures:** `fixtures/*/subworkflows-*.json`.
 
 A workflow can be the implementation of an action. The caller has an ordinary `activity`. Its action names the workflow, and the caller routes on how that workflow ended:
 
