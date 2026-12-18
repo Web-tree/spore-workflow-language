@@ -55,4 +55,6 @@ The initial notation profile intentionally does **not** require a legacy Runspor
 
 A parser SHOULD expose source locations and comments to editors separately from the semantic definition. Re-rendering should preserve meaning; a lossless editor additionally preserves authorship details and unrelated presentation attributes.
 
+With `parallel`, a gather is found from the shape of the graph, and `{a b} -> d` draws exactly like `a -> d; b -> d`, so a renderer that ignores SWL attributes shows a gather the way it shows a core merge. A tool that displays or explains a definition with splits SHOULD mark each gather and show its effective `need` and `losers`, defaults included. A tool that writes SWL-DOT SHOULD write `need` on every gather, `"all"` included, so the source says at the gather that it waits.
+
 The normalized JSON model is the runtime interchange format. DOT layout hints MUST NOT affect canonical identities or execution decisions.
