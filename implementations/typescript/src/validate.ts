@@ -75,7 +75,10 @@ export function validateDefinition(d: Definition, supported: readonly string[] =
       if (node.kind === "activity") {
         const action = actions[node.action];
         if (!action) err("node.action", "missing action contract: " + id + " -> " + node.action);
-        else for (const o of contractOf(root, action).outcomes ?? []) if (!(o in routes)) err("route.incomplete", "missing outcome route: " + id + "." + o);
+        else {
+          const outcomes = contractOf(root, action).outcomes;
+          if (Array.isArray(outcomes)) for (const o of outcomes) if (!(o in routes)) err("route.incomplete", "missing outcome route: " + id + "." + o);
+        }
       } else if (!node.signal) err("node.signal", "missing signal: " + id);
       const limits = node.loopLimits;
       if (limits) {
@@ -114,9 +117,9 @@ export function validateDefinition(d: Definition, supported: readonly string[] =
     if (!requirements.includes(SUBWORKFLOWS_PROFILE)) err("subworkflows.s1", "subworkflows members without requiring the profile");
     checkEndings(d, "", err);
   }
-  if (d === root && d.workflows && typeof d.workflows === "object") {
-    checkClosure(d, err);
-    for (const child of Object.values(d.workflows)) if (child && typeof child === "object") errors.push(...validateDefinition(child, supported, root));
+  if (d === root && usesProfile(d)) {
+    checkClosure(d, err); // also with no workflows at all, so a workflow action naming nothing is W1
+    for (const child of Object.values(d.workflows && typeof d.workflows === "object" ? d.workflows : {})) if (child && typeof child === "object") errors.push(...validateDefinition(child, supported, root));
   }
   if (!errors.length) errors.push(...analyze(d).errors.map(e => ({ code: e.code, message: who + e.message })));
   return errors;

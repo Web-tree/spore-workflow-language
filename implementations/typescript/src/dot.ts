@@ -47,10 +47,11 @@ const TOPOLOGY = ["kind", "routes", "need", "optional", "losers", "outcome"];
 export function compileDot(source: string, settings: Settings = {}, sources: Sources = {}): Definition {
   const definition = compileOne(source, settings);
   const workflows: Record<string, Definition> = {};
+  const has = (n: string): boolean => Object.hasOwn(workflows, n); // names such as "constructor" are valid IDs
   const pending = names(definition);
   while (pending.length) {
     const name = pending.shift() as string;
-    if (name === definition.name || name in workflows) continue; // a cycle is reported by validation (W4)
+    if (name === definition.name || has(name)) continue; // a cycle is reported by validation (W4)
     const src = Object.hasOwn(sources, name) ? sources[name] : undefined;
     if (!src) throw new Error("no source workflow named " + name);
     workflows[name] = compileOne(src.source, src.settings ?? {});

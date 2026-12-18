@@ -21,7 +21,8 @@ export const isWorkflowAction = (a: ActionContract | undefined): boolean => !!a 
  */
 export function contractOf(root: Definition, a: ActionContract): ActionContract {
   if (!isWorkflowAction(a)) return a;
-  const child = root.workflows?.[a.workflow as string];
+  const map = root.workflows ?? {};
+  const child = Object.hasOwn(map, a.workflow as string) ? map[a.workflow as string] : undefined;
   return {
     effect: a.effect,
     outcomes: child ? endingsOf(child) : [],
@@ -69,7 +70,7 @@ export function checkEndings(d: Definition, who: string, err: Err): void {
 
 /** W1–W6: the workflow actions of the root and of every definition in its `workflows`. */
 export function checkClosure(root: Definition, err: Err): void {
-  const map = root.workflows ?? {};
+  const map: Record<string, Definition> = root.workflows && typeof root.workflows === "object" ? root.workflows : {};
   const all: [string, Definition][] = [[root.name, root], ...Object.entries(map)];
   const named = new Set<string>();
   for (const [key, def] of Object.entries(map)) {
@@ -99,7 +100,7 @@ export function checkClosure(root: Definition, err: Err): void {
   // W4 through others: a definition of the map that reaches itself.
   for (const start of Object.keys(map)) {
     const seen = new Set<string>();
-    const stack = calls(map[start] ?? ({} as Definition)).filter(n => Object.hasOwn(map, n));
+    const stack = calls(map[start]).filter(n => Object.hasOwn(map, n));
     while (stack.length) {
       const n = stack.pop() as string;
       if (n === start) { err("subworkflows.w4", "a cycle of workflow actions reaches " + start); break; }
@@ -111,13 +112,16 @@ export function checkClosure(root: Definition, err: Err): void {
   for (const key of Object.keys(map)) if (!named.has(key)) err("subworkflows.w6", "no workflow action names " + key);
 }
 
-/** Whether a child's closure contains an unsafe action (W3). Cycles are W4's business, so they stop the walk. */
+/**
+ * Whether a child's closure contains an action whose effect is unsafe (W3). A workflow action declared
+ * unsafe counts itself, before its own child is walked. Cycles are W4's business, so they stop the walk.
+ */
 function holdsUnsafe(map: Record<string, Definition>, name: string, seen: Set<string>): boolean {
-  if (seen.has(name) || !map[name]) return false;
+  if (seen.has(name) || !Object.hasOwn(map, name) || !map[name]) return false;
   seen.add(name);
   for (const a of Object.values(map[name].actions ?? {})) {
-    if (isWorkflowAction(a)) { if (holdsUnsafe(map, a.workflow as string, seen)) return true; }
-    else if (a?.effect === "unsafe") return true;
+    if (a?.effect === "unsafe") return true;
+    if (isWorkflowAction(a) && holdsUnsafe(map, a.workflow as string, seen)) return true;
   }
   return false;
 }
