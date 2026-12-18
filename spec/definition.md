@@ -22,6 +22,8 @@ An **activity** names an action contract, but it is not itself a command. A grap
 | `requires` | optional | Required semantic profiles; default `["core"]` when executed |
 | `limits` | optional | Host-independent safety caps; default 16 visits per node, 256 activations |
 | `inputSchema` | optional | JSON Schema for workflow inputs |
+| `outcomes`, `outputSchemas` | optional | How a run can end, and the output schema of each ending. Only with the [`subworkflows`](subworkflows.md) profile |
+| `workflows` | optional | Every child definition of the closure, by name, at the root only. Only with `subworkflows` |
 
 IDs use `[A-Za-z_][A-Za-z0-9_-]{0,63}`. Outcome names use `[a-z][a-z0-9-]{0,63}` except the reserved `failed`, `exhausted` and `unmet` (the last is taken only by the [`parallel`](parallel.md) profile). UTF-8 presentation labels may differ from IDs. Unknown required semantics MUST be rejected before side effects.
 
@@ -31,7 +33,7 @@ IDs use `[A-Za-z_][A-Za-z0-9_-]{0,63}`. Outcome names use `[a-z][a-z0-9-]{0,63}`
 | --- | --- | --- |
 | `activity` | `action`, `routes` | Schedules the referenced action; chooses the route for its outcome |
 | `await-signal` | `signal`, nonempty `routes` | Suspends until a matching signal is accepted |
-| `complete` | none | Ends successfully, evaluating optional `output` mapping |
+| `complete` | none | Ends successfully, evaluating optional `output` mapping. With `subworkflows`, `outcome` names how it ended |
 | `fail` | `error` (code, message) | Ends with a business failure |
 | `drop` | none | Ends one branch of a split with no arrival. Only with the [`parallel`](parallel.md) profile |
 
@@ -67,6 +69,8 @@ An implementation binding is separate deployment configuration, for example:
   }
 }
 ~~~
+
+With the [`subworkflows`](subworkflows.md) profile, an action may instead name a workflow: `{"workflow": "review", "effect": "idempotent"}`. That definition is carried in the root's `workflows` and implements the action, and its outcomes and schemas are the action's contract (subworkflows §3).
 
 This **illustrative binding** is not a required SWL protocol. Provider-specific credentials, capabilities and authorization remain host concerns.
 

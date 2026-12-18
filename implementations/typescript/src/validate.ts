@@ -1,5 +1,6 @@
 import type { ActionContract, Definition } from "./types";
 import { analyze, targetsOf } from "./parallel";
+import { SUBWORKFLOWS_PROFILE, checkClosure, checkEndings, contractOf, isWorkflowAction, usesProfile } from "./subworkflows";
 
 /** A validation error: a stable code (spec/fixtures.md §5) and a message for people. */
 export interface ValidationError { code: string; message: string }
@@ -10,8 +11,8 @@ const EFFECTS = new Set(["pure", "read-only", "idempotent", "unsafe"]);
 const KINDS = new Set(["activity", "await-signal", "complete", "fail", "drop"]);
 const RESERVED = new Set(["failed", "exhausted", "unmet"]);
 const GATHER_MEMBERS = ["need", "optional", "losers"];
-const TOP_MEMBERS = new Set(["language", "name", "start", "nodes", "actions", "requires", "limits", "inputSchema"]);
-const ACTION_MEMBERS = new Set(["effect", "outcomes", "retry", "inputSchema", "outputSchemas", "capabilities"]);
+const TOP_MEMBERS = new Set(["language", "name", "start", "nodes", "actions", "requires", "limits", "inputSchema", "outcomes", "outputSchemas", "workflows"]);
+const ACTION_MEMBERS = new Set(["effect", "outcomes", "retry", "inputSchema", "outputSchemas", "capabilities", "workflow"]);
 const NODE_MEMBERS: Record<string, Set<string>> = {
   activity: new Set(["kind", "action", "routes", "input", "params", "loopLimits", ...GATHER_MEMBERS]),
   "await-signal": new Set(["kind", "signal", "routes", "loopLimits", ...GATHER_MEMBERS]),
@@ -21,14 +22,18 @@ const NODE_MEMBERS: Record<string, Set<string>> = {
 };
 export const CORE_PROFILE = "core";
 /** The profiles this draft implements and runs fixtures for. */
-export const CLAIMED_PROFILES: readonly string[] = [CORE_PROFILE, "parallel"];
+export const CLAIMED_PROFILES: readonly string[] = [CORE_PROFILE, "parallel", SUBWORKFLOWS_PROFILE];
 
 const isId = (v: unknown): v is string => typeof v === "string" && IDENT.test(v);
 
-/** Structural + cross-reference validator: core rules here, parallel rules in parallel.ts. */
-export function validateDefinition(d: Definition, supported: readonly string[] = CLAIMED_PROFILES): ValidationError[] {
+/**
+ * Structural + cross-reference validator: core rules here, parallel rules in parallel.ts, subworkflows
+ * rules in subworkflows.ts. `root` is the definition whose `workflows` holds `d`, when `d` is a child.
+ */
+export function validateDefinition(d: Definition, supported: readonly string[] = CLAIMED_PROFILES, root: Definition = d): ValidationError[] {
   const errors: ValidationError[] = [];
-  const err = (code: string, message: string): void => { errors.push({ code, message }); };
+  const who = d === root ? "" : (typeof d?.name === "string" ? d.name : "?") + ": ";
+  const err = (code: string, message: string): void => { errors.push({ code, message: who + message }); };
   if (!d || typeof d !== "object" || d.language !== "swl") return [{ code: "definition.language", message: "language must be swl" }];
   for (const k of Object.keys(d)) if (!TOP_MEMBERS.has(k)) err("definition.member", "unknown member: " + k);
   if (!isId(d.name)) err("definition.name", "invalid workflow name");
@@ -49,6 +54,7 @@ export function validateDefinition(d: Definition, supported: readonly string[] =
     const a = action as ActionContract;
     for (const k of Object.keys(a)) if (!ACTION_MEMBERS.has(k)) err("action.member", "unknown action member: " + id + "." + k);
     if (!EFFECTS.has(a.effect)) err("action.effect", "invalid action effect: " + id);
+    if (isWorkflowAction(a)) continue; // its outcomes and retry come from its child; W2 rejects written ones
     if (!Array.isArray(a.outcomes) || a.outcomes.length === 0 || a.outcomes.some(o => !OUTCOME.test(o) || RESERVED.has(o)) || new Set(a.outcomes).size !== a.outcomes.length) {
       err("action.outcomes", "invalid action outcomes: " + id);
     }
@@ -58,7 +64,7 @@ export function validateDefinition(d: Definition, supported: readonly string[] =
   for (const [id, node] of Object.entries(d.nodes)) {
     if (!IDENT.test(id)) err("node.id", "invalid node ID: " + id);
     if (!node || !KINDS.has(node.kind)) { err("node.kind", "invalid node kind: " + id); continue; }
-    for (const k of Object.keys(node)) if (!NODE_MEMBERS[node.kind].has(k)) err("node.member", "unknown member for " + node.kind + ": " + id + "." + k);
+    for (const k of Object.keys(node)) if (k !== "outcome" && !NODE_MEMBERS[node.kind].has(k)) err("node.member", "unknown member for " + node.kind + ": " + id + "." + k);
     if (node.kind === "activity" || node.kind === "await-signal") {
       const routes = node.routes;
       if (!routes || typeof routes !== "object" || Object.keys(routes).length === 0) { err("routes.missing", "missing routes: " + id); continue; }
@@ -69,7 +75,10 @@ export function validateDefinition(d: Definition, supported: readonly string[] =
       if (node.kind === "activity") {
         const action = actions[node.action];
         if (!action) err("node.action", "missing action contract: " + id + " -> " + node.action);
-        else if (Array.isArray(action.outcomes)) for (const o of action.outcomes) if (!(o in routes)) err("route.incomplete", "missing outcome route: " + id + "." + o);
+        else {
+          const outcomes = contractOf(root, action).outcomes;
+          if (Array.isArray(outcomes)) for (const o of outcomes) if (!(o in routes)) err("route.incomplete", "missing outcome route: " + id + "." + o);
+        }
       } else if (!node.signal) err("node.signal", "missing signal: " + id);
       const limits = node.loopLimits;
       if (limits) {
@@ -104,6 +113,14 @@ export function validateDefinition(d: Definition, supported: readonly string[] =
     }
     for (const id of Object.keys(d.nodes)) if (!canFinish.has(id)) err("graph.no-terminal", "no path to terminal: " + id);
   }
-  if (!errors.length) errors.push(...analyze(d).errors);
+  if (usesProfile(d)) {
+    if (!requirements.includes(SUBWORKFLOWS_PROFILE)) err("subworkflows.s1", "subworkflows members without requiring the profile");
+    checkEndings(d, "", err);
+  }
+  if (d === root && usesProfile(d)) {
+    checkClosure(d, err); // also with no workflows at all, so a workflow action naming nothing is W1
+    for (const child of Object.values(d.workflows && typeof d.workflows === "object" ? d.workflows : {})) if (child && typeof child === "object") errors.push(...validateDefinition(child, supported, root));
+  }
+  if (!errors.length) errors.push(...analyze(d).errors.map(e => ({ code: e.code, message: who + e.message })));
   return errors;
 }

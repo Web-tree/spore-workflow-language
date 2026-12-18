@@ -34,11 +34,13 @@ Equivalent observable traces do **not** mean private database bytes or Temporal 
 
 `parallel` is splits, gathers found by graph shape, optional arrivals, `drop` nodes and failure across branches, specified in [parallel.md](parallel.md) with the `parallel-*` fixtures. It requires `core`.
 
+`subworkflows` is workflows used as actions: named endings, workflow actions, the closure in `workflows` and child runs, specified in [subworkflows.md](subworkflows.md) with the `subworkflows-*` fixtures. It requires `core`. A host claiming it SHOULD state its limits on nesting depth and open child runs.
+
 Other independently declared capabilities may include:
 
 - `buffered-signals` and `timers`;
 - `deferred-actions` and `tracked-updates`;
-- `subworkflows` and `compensation`;
+- `compensation`;
 - `expressions-jsonlogic`, `state-export` and `store-provider`.
 
 These names are **draft design targets**, not claims that all corresponding execution algorithms have been specified. A feature name without normative rules and positive/negative fixtures is not conformant.

@@ -5,7 +5,10 @@ export type Effect = "pure" | "read-only" | "idempotent" | "unsafe";
 
 export interface ActionContract {
   effect: Effect;
-  outcomes: Outcome[];
+  /** Absent on a workflow action, whose outcomes come from its child (subworkflows §4). */
+  outcomes?: Outcome[];
+  /** subworkflows: the name of a definition in the root's `workflows` that implements this action. */
+  workflow?: string;
   retry?: { maxAttempts?: number };
   inputSchema?: Record<string, unknown>;
   outputSchemas?: Record<string, Record<string, unknown>>;
@@ -19,7 +22,7 @@ export interface GatherMembers { need?: "all" | "any" | number; optional?: strin
 export type Node = GatherMembers & (
   | { kind: "activity"; action: string; routes: Routes; input?: Json; params?: Json; loopLimits?: Record<string, number> }
   | { kind: "await-signal"; signal: string; routes: Routes; loopLimits?: Record<string, number> }
-  | { kind: "complete"; output?: Json }
+  | { kind: "complete"; output?: Json; outcome?: Outcome }
   | { kind: "fail"; error: { code: string; message: string } }
   | { kind: "drop" }
 );
@@ -33,6 +36,11 @@ export interface Definition {
   requires?: string[];
   limits?: { maxVisitsPerNode?: number; maxActivations?: number };
   inputSchema?: Record<string, unknown>;
+  /** subworkflows: how a run of this definition can end, and the output schema of each ending. */
+  outcomes?: Outcome[];
+  outputSchemas?: Record<string, Record<string, unknown>>;
+  /** subworkflows: every child definition of the closure, by name, at the root only. */
+  workflows?: Record<string, Definition>;
 }
 export interface Arrival { outcome: string; output: Json }
 export type Arrivals = Record<string, Arrival | null>;
@@ -78,6 +86,8 @@ export interface RunState {
   /** The end a stopping run will take once every unsafe invocation has a known result. */
   pending?: { status: "failed" | "cancelled"; error?: { code: string; message: string } };
   result?: Json;
+  /** subworkflows: the ending outcome of a completed run. */
+  outcome?: Outcome;
   error?: { code: string; message: string };
 }
 export type Event =

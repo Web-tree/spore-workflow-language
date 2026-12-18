@@ -8,6 +8,7 @@ This directory is the **normative-design workspace** for the independent Spore W
 | Authoring | [SWL-DOT](notation.md) |
 | Runtime behavior | [Execution Semantics](execution.md) |
 | Branches | [The `parallel` profile](parallel.md) |
+| Workflows as actions | [The `subworkflows` profile](subworkflows.md) |
 | Integration | [Invocation and Control](invocation.md) |
 | State | [Durability and State](state.md) |
 | Packaging | [Distribution](distribution.md) |

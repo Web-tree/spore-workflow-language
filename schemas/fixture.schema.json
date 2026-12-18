@@ -31,6 +31,15 @@
         "fixture": { "const": "dot" },
         "source": { "type": "string" },
         "settings": { "type": "object" },
+        "workflows": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["source"],
+            "additionalProperties": false,
+            "properties": { "source": { "type": "string" }, "settings": { "type": "object" } }
+          }
+        },
         "expect": {
           "oneOf": [
             { "type": "object", "required": ["definition"], "properties": { "definition": { "type": "object" } }, "additionalProperties": false },
@@ -63,6 +72,7 @@
                   "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/code" } },
                   "nodes": { "type": "object" },
                   "result": {},
+                  "outcome": { "type": "string" },
                   "error": { "type": "object", "required": ["code"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } }
                 }
               }
