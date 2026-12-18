@@ -54,7 +54,8 @@ export function compileDot(source: string, settings: Settings = {}, sources: Sou
     if (name === definition.name || has(name)) continue; // a cycle is reported by validation (W4)
     const src = Object.hasOwn(sources, name) ? sources[name] : undefined;
     if (!src) throw new Error("no source workflow named " + name);
-    workflows[name] = compileOne(src.source, src.settings ?? {});
+    // An own data property, so a name such as "__proto__" doesn't reach the prototype setter.
+    Object.defineProperty(workflows, name, { value: compileOne(src.source, src.settings ?? {}), enumerable: true, writable: true, configurable: true });
     pending.push(...names(workflows[name]));
   }
   if (Object.keys(workflows).length) definition.workflows = workflows;

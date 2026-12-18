@@ -35,12 +35,12 @@ const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const RESERVED = new Set(["failed", "exhausted", "unmet"]);
 type End = NonNullable<RunState["pending"]>;
 type Failure = { code: string; message: string };
-interface Ctx { d: Definition; s: RunState; splits: Split[]; commands: Command[]; diagnostics: string[] }
+interface Ctx { d: Definition; root: Definition; s: RunState; splits: Split[]; commands: Command[]; diagnostics: string[] }
 
 const action = (c: Ctx, nodeId: string): ActionContract | undefined => {
   const n = c.d.nodes[nodeId];
   const a = n.kind === "activity" ? c.d.actions?.[n.action] : undefined;
-  return a && contractOf(c.d, a); // a workflow action's contract comes from its child (subworkflows §3)
+  return a && contractOf(c.root, a); // a workflow action's contract comes from its child (subworkflows §3)
 };
 const isUnsafe = (c: Ctx, p: Position): boolean => action(c, p.node)?.effect === "unsafe";
 const splitOf = (c: Ctx, inst: SplitInstance): Split => c.splits.find(x => x.node === inst.node && x.outcome === inst.outcome) as Split;
@@ -219,9 +219,13 @@ function operationalFailure(c: Ctx, p: Position, message: string): void {
   else stop(c, { status: "failed", error: { code: "activity.failed", message } });
 }
 
-/** A pure reducer. The host persists command intents and delivers them after committing state. */
-export function transition(definition: Definition, previous: RunState | null, event: Event): Decision {
-  const problems = validateDefinition(definition);
+/**
+ * A pure reducer. The host persists command intents and delivers them after committing state.
+ * For a child run, `root` is the pinned definition whose `workflows` holds `definition` (subworkflows §6):
+ * the child's own workflow actions resolve against it.
+ */
+export function transition(definition: Definition, previous: RunState | null, event: Event, root: Definition = definition): Decision {
+  const problems = validateDefinition(definition, undefined, root);
   if (problems.length) throw new Error("invalid definition: " + problems.map(e => e.code + ": " + e.message).join("; "));
   const commands: Command[] = [];
   const diagnostics: string[] = [];
@@ -229,7 +233,7 @@ export function transition(definition: Definition, previous: RunState | null, ev
   if (!previous) {
     if (event.type !== "start") throw new Error("first event must be start");
     const s: RunState = { runId: event.runId, status: "running", input: event.input ?? {}, positions: [], splits: {}, visits: {}, activations: 0, nodes: {}, streaks: {} };
-    const c: Ctx = { d: definition, s, splits, commands, diagnostics };
+    const c: Ctx = { d: definition, root, s, splits, commands, diagnostics };
     const p: Position = { node: definition.start, invocation: null, parked: false, from: null, split: null, branch: null };
     s.positions.push(p);
     const failure = enter(c, p, definition.start, null);
@@ -238,7 +242,7 @@ export function transition(definition: Definition, previous: RunState | null, ev
     return { state: s, commands, diagnostics };
   }
   const s: RunState = structuredClone(previous);
-  const c: Ctx = { d: definition, s, splits, commands, diagnostics };
+  const c: Ctx = { d: definition, root, s, splits, commands, diagnostics };
   const done = (): Decision => ({ state: s, commands, diagnostics });
   if (TERMINAL.has(s.status)) { diagnostics.push("event.ignored-terminal"); return done(); }
   if (event.type === "start") { diagnostics.push("event.duplicate-start"); return done(); }

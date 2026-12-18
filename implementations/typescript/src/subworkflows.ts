@@ -71,10 +71,11 @@ export function checkEndings(d: Definition, who: string, err: Err): void {
 /** W1–W6: the workflow actions of the root and of every definition in its `workflows`. */
 export function checkClosure(root: Definition, err: Err): void {
   const map: Record<string, Definition> = root.workflows && typeof root.workflows === "object" ? root.workflows : {};
-  const all: [string, Definition][] = [[root.name, root], ...Object.entries(map)];
+  const isDef = (x: unknown): x is Definition => !!x && typeof x === "object" && !Array.isArray(x);
+  const all: [string, Definition][] = [[root.name, root], ...Object.entries(map).filter(([, x]) => isDef(x))];
   const named = new Set<string>();
   for (const [key, def] of Object.entries(map)) {
-    if (!def || typeof def !== "object") { err("subworkflows.w6", "workflows entry is not a definition: " + key); continue; }
+    if (!isDef(def)) { err("subworkflows.w6", "workflows entry is not a definition: " + key); continue; }
     if (def.name !== key) err("subworkflows.w6", "workflows key " + key + " differs from its name " + String(def.name));
     if ("workflows" in def) err("subworkflows.w6", "workflows inside a child: " + key);
   }
@@ -100,13 +101,14 @@ export function checkClosure(root: Definition, err: Err): void {
   // W4 through others: a definition of the map that reaches itself.
   for (const start of Object.keys(map)) {
     const seen = new Set<string>();
-    const stack = calls(map[start]).filter(n => Object.hasOwn(map, n));
+    if (!isDef(map[start])) continue;
+    const stack = calls(map[start]).filter(n => Object.hasOwn(map, n) && isDef(map[n]));
     while (stack.length) {
       const n = stack.pop() as string;
       if (n === start) { err("subworkflows.w4", "a cycle of workflow actions reaches " + start); break; }
       if (seen.has(n)) continue;
       seen.add(n);
-      stack.push(...calls(map[n]).filter(x => Object.hasOwn(map, x)));
+      stack.push(...calls(map[n]).filter(x => Object.hasOwn(map, x) && isDef(map[x])));
     }
   }
   for (const key of Object.keys(map)) if (!named.has(key)) err("subworkflows.w6", "no workflow action names " + key);
@@ -117,7 +119,7 @@ export function checkClosure(root: Definition, err: Err): void {
  * unsafe counts itself, before its own child is walked. Cycles are W4's business, so they stop the walk.
  */
 function holdsUnsafe(map: Record<string, Definition>, name: string, seen: Set<string>): boolean {
-  if (seen.has(name) || !Object.hasOwn(map, name) || !map[name]) return false;
+  if (seen.has(name) || !Object.hasOwn(map, name) || !map[name] || typeof map[name] !== "object") return false;
   seen.add(name);
   for (const a of Object.values(map[name].actions ?? {})) {
     if (a?.effect === "unsafe") return true;
