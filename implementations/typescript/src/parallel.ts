@@ -26,13 +26,17 @@ const ENDS = new Set(["fail", "drop"]);
 const kind = (d: Definition, id: string): string | undefined => d.nodes[id]?.kind;
 const routesOf = (n: Node | undefined): Record<string, RouteTarget> => (n && "routes" in n && n.routes && typeof n.routes === "object" ? n.routes : {});
 
-/** Nodes reachable from `from` (inclusive) along routes, never entering a blocked node. Unknown IDs are ignored. */
-function reach(d: Definition, from: string, blocked: ReadonlySet<string>): Set<string> {
+/**
+ * Nodes reachable from `from` (inclusive) along routes, never entering a blocked node. Unknown IDs are
+ * ignored. `met`, if given, takes the blocked nodes the routes come to.
+ */
+function reach(d: Definition, from: string, blocked: ReadonlySet<string>, met?: Set<string>): Set<string> {
   const seen = new Set<string>();
   const stack = [from];
   while (stack.length) {
     const id = stack.pop() as string;
-    if (seen.has(id) || blocked.has(id) || !d.nodes[id]) continue;
+    if (blocked.has(id)) { met?.add(id); continue; }
+    if (seen.has(id) || !d.nodes[id]) continue;
     seen.add(id);
     for (const r of Object.values(routesOf(d.nodes[id]))) stack.push(...targetsOf(r));
   }
@@ -93,9 +97,12 @@ export function analyze(d: Definition): Analysis {
       if (targets.some((t, i) => t !== sorted[i]) || new Set(targets).size !== M) err(8, "split targets must be unique and ascending: " + S + "." + outcome);
       const R = Object.fromEntries(targets.map(t => [t, minus(reach(d, t, new Set([S])), id => ENDS.has(kind(d, id) as string))]));
       const C = new Set(ids.filter(id => targets.filter(t => R[t].has(id)).length >= 2));
-      const candidates = [...C].filter(G => targets.every(t => [...reach(d, t, new Set([S, G]))].every(id => !C.has(id))));
-      if (candidates.length !== 1) { err(2, "split has no single gather: " + S + "." + outcome); continue; }
-      const gather = candidates[0];
+      // The gather is the one node of C no branch can go round: the only one the branches come to first.
+      const first = new Set<string>();
+      for (const t of targets) reach(d, t, new Set([S, ...C]), first);
+      first.delete(S);
+      if (first.size !== 1) { err(2, "split has no single gather: " + S + "." + outcome); continue; }
+      const gather = [...first][0];
       const regions: Record<string, Set<string>> = {};
       for (const t of targets) {
         if (t === gather) err(2, "split target is its own gather: " + S + "." + outcome + " -> " + t);
